@@ -18,6 +18,7 @@ import {
   nearestRegion,
   regions,
 } from "./location";
+import { areaSeverityScale, pointHaloRadius, spotSeverityRadius } from "./severity-visual";
 
 export function Silhouette({ view = "front" }: { view?: "front" | "back" }) {
   return (
@@ -346,22 +347,34 @@ function LegacyLocationSketch({
           </svg>
         )}
         {placed.area && (() => {
-          const score = Math.min(10, Math.max(0, intensity ?? 5));
-          const scale = 0.75 + (score / 10) * 0.7;
+          const scale = intensity === undefined ? 1 : areaSeverityScale(intensity);
           return (
             <ellipse
               cx={value.center.x}
               cy={value.center.y}
               rx={(value.width / 2) * scale}
               ry={(value.height / 2) * scale}
-              className="fill-sky/25 stroke-sky"
+              className="fill-pain/20 stroke-pain"
               strokeWidth=".8"
             />
           );
         })()}
+        {!placed.area && placed.spot && readOnly && intensity !== undefined && (
+          <ellipse
+            cx={value.spot.x}
+            cy={value.spot.y}
+            rx={pointHaloRadius(intensity, 4, 14)}
+            ry={pointHaloRadius(intensity, 3.2, 11)}
+            className="fill-pain/20 stroke-pain"
+            strokeWidth=".6"
+            strokeDasharray="2 1.5"
+          />
+        )}
         {placed.spot && (() => {
-          const score = Math.min(10, Math.max(0, intensity ?? 5));
-          const r = 2.2 + (score / 10) * 4.5;
+          const r =
+            intensity === undefined
+              ? 4
+              : spotSeverityRadius(intensity, 2.2, 4.5);
           return (
             <g>
               <circle

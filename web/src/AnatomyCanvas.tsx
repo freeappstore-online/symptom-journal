@@ -18,6 +18,7 @@ import {
 } from "./anatomy";
 import { Modal } from "@freeappstore/sdk/ui";
 import { buttonSecondary } from "./ui";
+import { areaSeverityScale, pointHaloRadius, spotSeverityRadius } from "./severity-visual";
 const modelCache = new Map<string, Promise<THREE.Group>>();
 function model(url: string) {
   let pending = modelCache.get(url);
@@ -220,22 +221,24 @@ function CanvasSurface(props: Props) {
             .getPropertyValue(props.reference ? "--anatomy-line" : "--anatomy")
             .trim(),
         );
-      if (s.area) {
+      const score = current.current.intensity;
+      const areaAnchor =
+        s.area ??
+        (current.current.readOnly && score !== undefined ? s.point : undefined);
+      if (areaAnchor) {
+        const baseRadius = s.area
+          ? s.radius * (score === undefined ? 1 : areaSeverityScale(score))
+          : pointHaloRadius(score, 0.008, 0.032);
+        const tint = new THREE.Color(
+          css.getPropertyValue(s.area ? "--sky" : "--pain").trim() || "#f87171",
+        );
         for (const mesh of targets) {
           const material = new THREE.ShaderMaterial({
             uniforms: {
-              origin: { value: vec(s.area.position) },
-              direction: { value: vec(s.area.normal) },
-              radius: {
-                value:
-                  s.radius *
-                  (0.7 +
-                    (Math.min(10, Math.max(0, current.current.intensity ?? 5)) / 10) *
-                      0.9),
-              },
-              tint: {
-                value: new THREE.Color(css.getPropertyValue("--sky").trim()),
-              },
+              origin: { value: vec(areaAnchor.position) },
+              direction: { value: vec(areaAnchor.normal) },
+              radius: { value: baseRadius },
+              tint: { value: tint },
             },
             vertexShader: `${mesh.geometry.hasAttribute("fabricPosition") ? "attribute vec3 fabricPosition; attribute vec3 fabricNormal;" : ""}
             varying vec3 surfacePosition; varying vec3 surfaceNormal;
@@ -258,8 +261,12 @@ function CanvasSurface(props: Props) {
       }
       const anchor = s.point ?? (!s.area ? s.focus : undefined);
       if (anchor) {
-        const score = Math.min(10, Math.max(0, current.current.intensity ?? 5));
-        const sphereR = (s.point ? 0.0022 : 0.0018) + (score / 10) * 0.0075;
+        const sphereR =
+          score === undefined
+            ? s.point
+              ? 0.0035
+              : 0.003
+            : spotSeverityRadius(score, s.point ? 0.0022 : 0.0018, 0.0075);
         const dot = new THREE.Mesh(
           new THREE.SphereGeometry(sphereR, 16, 12),
           new THREE.MeshBasicMaterial({
