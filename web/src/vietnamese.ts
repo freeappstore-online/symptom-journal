@@ -984,6 +984,7 @@ export const vietnamese: Readonly<Record<string, string>> = {
   "entry": "mục nhật ký",
   "entries": "mục nhật ký",
   "e.g. 45 minutes": "Ví dụ: 45 phút",
+  "Severity": "Mức độ",
   "Severity {score} out of 10": "Mức độ {score} trên 10",
   "Intensity {score} out of 10": "Mức độ {score} trên 10",
   "Show knee bone reference": "Hiện hình xương gối",

@@ -18,7 +18,6 @@ import {
   nearestRegion,
   regions,
 } from "./location";
-import { areaSeverityScale, pointHaloRadius, spotSeverityRadius } from "./severity-visual";
 
 export function Silhouette({ view = "front" }: { view?: "front" | "back" }) {
   return (
@@ -191,6 +190,7 @@ function LegacyLocationSketch({
   showVisual?: boolean;
   showLabel?: boolean;
   compact?: boolean;
+  /** Severity score shown as text only — not used to size the spot or area. */
   intensity?: number;
 }) {
   const [internalStage, setStage] = useState<"area" | "spot">("area");
@@ -277,7 +277,11 @@ function LegacyLocationSketch({
       {showLabel && (
         <p className="text-xs text-muted">
           {displayLabel(value.region)} · {value.view === "front" ? t("Front") : t("Back")} · {t("Patient’s perspective")}
-          {intensity !== undefined && ` · ${intensity}/10`}
+        </p>
+      )}
+      {intensity !== undefined && (
+        <p className="text-sm font-semibold text-pain" aria-label={t("Severity {score} out of 10", { score: intensity })}>
+          {t("Severity")} · {intensity}/10
         </p>
       )}
       <svg
@@ -346,62 +350,32 @@ function LegacyLocationSketch({
             <Silhouette view={value.view} />
           </svg>
         )}
-        {placed.area && (() => {
-          const scale = intensity === undefined ? 1 : areaSeverityScale(intensity);
-          return (
-            <ellipse
-              cx={value.center.x}
-              cy={value.center.y}
-              rx={(value.width / 2) * scale}
-              ry={(value.height / 2) * scale}
-              className="fill-pain/20 stroke-pain"
-              strokeWidth=".8"
-            />
-          );
-        })()}
-        {!placed.area && placed.spot && readOnly && intensity !== undefined && (
+        {placed.area && (
           <ellipse
-            cx={value.spot.x}
-            cy={value.spot.y}
-            rx={pointHaloRadius(intensity, 4, 14)}
-            ry={pointHaloRadius(intensity, 3.2, 11)}
-            className="fill-pain/20 stroke-pain"
-            strokeWidth=".6"
-            strokeDasharray="2 1.5"
+            cx={value.center.x}
+            cy={value.center.y}
+            rx={value.width / 2}
+            ry={value.height / 2}
+            className="fill-sky/25 stroke-sky"
+            strokeWidth=".8"
           />
         )}
-        {placed.spot && (() => {
-          const r =
-            intensity === undefined
-              ? 4
-              : spotSeverityRadius(intensity, 2.2, 4.5);
-          return (
-            <g>
-              <circle
-                cx={value.spot.x}
-                cy={value.spot.y}
-                r={r}
-                className="fill-pain-soft stroke-pain"
-                strokeWidth=".8"
-              />
-              <path
-                d={`M${value.spot.x - 2} ${value.spot.y}h4M${value.spot.x} ${value.spot.y - 2}v4`}
-                className="stroke-pain"
-                strokeWidth=".8"
-              />
-              {readOnly && intensity !== undefined && (
-                <text
-                  x={value.spot.x}
-                  y={value.spot.y - r - 2}
-                  textAnchor="middle"
-                  className="fill-pain text-[6px] font-bold"
-                >
-                  {intensity}/10
-                </text>
-              )}
-            </g>
-          );
-        })()}
+        {placed.spot && (
+          <g>
+            <circle
+              cx={value.spot.x}
+              cy={value.spot.y}
+              r="4"
+              className="fill-pain-soft stroke-pain"
+              strokeWidth=".8"
+            />
+            <path
+              d={`M${value.spot.x - 2} ${value.spot.y}h4M${value.spot.x} ${value.spot.y - 2}v4`}
+              className="stroke-pain"
+              strokeWidth=".8"
+            />
+          </g>
+        )}
       </svg>
       {readOnly && value.mode === "region" && (
         <p className="text-sm text-muted">

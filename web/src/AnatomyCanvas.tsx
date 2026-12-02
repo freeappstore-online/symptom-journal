@@ -18,7 +18,6 @@ import {
 } from "./anatomy";
 import { Modal } from "@freeappstore/sdk/ui";
 import { buttonSecondary } from "./ui";
-import { areaSeverityScale, pointHaloRadius, spotSeverityRadius } from "./severity-visual";
 const modelCache = new Map<string, Promise<THREE.Group>>();
 function model(url: string) {
   let pending = modelCache.get(url);
@@ -45,8 +44,6 @@ type Props = {
   readOnly?: boolean;
   compact?: boolean;
   reference?: boolean;
-  /** 0–10 severity; scales mark size on read-only/report views. */
-  intensity?: number;
 };
 function CanvasSurface(props: Props) {
   const modelId = props.surface?.model ?? props.model ?? MODEL_ID;
@@ -221,24 +218,16 @@ function CanvasSurface(props: Props) {
             .getPropertyValue(props.reference ? "--anatomy-line" : "--anatomy")
             .trim(),
         );
-      const score = current.current.intensity;
-      const areaAnchor =
-        s.area ??
-        (current.current.readOnly && score !== undefined ? s.point : undefined);
-      if (areaAnchor) {
-        const baseRadius = s.area
-          ? s.radius * (score === undefined ? 1 : areaSeverityScale(score))
-          : pointHaloRadius(score, 0.008, 0.032);
-        const tint = new THREE.Color(
-          css.getPropertyValue(s.area ? "--sky" : "--pain").trim() || "#f87171",
-        );
+      if (s.area) {
         for (const mesh of targets) {
           const material = new THREE.ShaderMaterial({
             uniforms: {
-              origin: { value: vec(areaAnchor.position) },
-              direction: { value: vec(areaAnchor.normal) },
-              radius: { value: baseRadius },
-              tint: { value: tint },
+              origin: { value: vec(s.area.position) },
+              direction: { value: vec(s.area.normal) },
+              radius: { value: s.radius },
+              tint: {
+                value: new THREE.Color(css.getPropertyValue("--sky").trim()),
+              },
             },
             vertexShader: `${mesh.geometry.hasAttribute("fabricPosition") ? "attribute vec3 fabricPosition; attribute vec3 fabricNormal;" : ""}
             varying vec3 surfacePosition; varying vec3 surfaceNormal;
@@ -261,14 +250,8 @@ function CanvasSurface(props: Props) {
       }
       const anchor = s.point ?? (!s.area ? s.focus : undefined);
       if (anchor) {
-        const sphereR =
-          score === undefined
-            ? s.point
-              ? 0.0035
-              : 0.003
-            : spotSeverityRadius(score, s.point ? 0.0022 : 0.0018, 0.0075);
         const dot = new THREE.Mesh(
-          new THREE.SphereGeometry(sphereR, 16, 12),
+          new THREE.SphereGeometry(s.point ? 0.0035 : 0.003, 16, 12),
           new THREE.MeshBasicMaterial({
             color: css.getPropertyValue(s.point ? "--pain" : "--accent").trim(),
           }),
@@ -459,7 +442,7 @@ function CanvasSurface(props: Props) {
       renderer.domElement.remove();
     };
   }, [attempt, props.reference, props.compact, modelId]);
-  useEffect(() => { api.current?.paint(); }, [props.surface, props.historyMarks, props.heatMetric, props.intensity]);
+  useEffect(() => { api.current?.paint(); }, [props.surface, props.historyMarks, props.heatMetric]);
   useEffect(() => { api.current?.view("reset"); }, [props.focus]);
   return (
     <div className="space-y-3">

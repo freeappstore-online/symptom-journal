@@ -156,6 +156,7 @@ export function AnatomySketch({
   readOnly?: boolean;
   showLabel?: boolean;
   compact?: boolean;
+  /** Severity score shown as text only — not used to size the spot or area. */
   intensity?: number;
 }) {
   const [history, setHistory] = useState<Location[]>([]);
@@ -193,13 +194,12 @@ export function AnatomySketch({
         surface={s}
         readOnly={readOnly}
         compact={compact}
-        intensity={intensity}
         onPick={(a) => change(setSurfaceMark(value, target, a))}
       />
-      {showLabel && (
-        <p className="text-sm font-semibold">
-          {displayLabel(locationLabel(value))}
-          {intensity !== undefined && ` · ${intensity}/10`}
+      {showLabel && <p className="text-sm font-semibold">{displayLabel(locationLabel(value))}</p>}
+      {intensity !== undefined && (
+        <p className="text-sm font-semibold text-pain" aria-label={t("Severity {score} out of 10", { score: intensity })}>
+          {t("Severity")} · {intensity}/10
         </p>
       )}
       {!readOnly && (

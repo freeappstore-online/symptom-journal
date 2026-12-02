@@ -208,8 +208,11 @@ function ReportEntry({ entry }: { entry: Entry }) {
             <figure className="w-40 max-w-full break-inside-avoid">
               <LocationSketch value={location} readOnly showLabel={false} compact intensity={intensity} />
               {intensity !== undefined && (
-                <figcaption className="mt-1 text-center text-xs font-semibold text-pain">
-                  {intensity}/10
+                <figcaption
+                  className="mt-1 text-center text-sm font-semibold text-pain"
+                  aria-label={t("Severity {score} out of 10", { score: intensity })}
+                >
+                  {t("Severity")} · {intensity}/10
                 </figcaption>
               )}
             </figure>
