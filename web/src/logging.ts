@@ -3,15 +3,20 @@ import { isReadingCategory, readingLabels } from "./store.ts";
 import { parentRegion } from "./subregions.ts";
 export function entrySymptoms(e: Pick<Entry,"symptom"|"severity"|"symptoms"|"kind"|"category"|"temperature">|undefined):SymptomRating[] {
  if(e?.temperature || isReadingCategory(e?.category))return [];
- return e?.symptoms ?? (e && e.kind!=="general" && e.symptom.trim()? [{name:e.symptom,severity:e.severity??5}]:[]);
+ return e?.symptoms ?? (e && e.kind!=="general" && e.symptom.trim()? [{name:e.symptom,severity:e.severity??0}]:[]);
 }
 export function readingValue(e: Entry): string {
   if (e.temperature) return `${e.temperature.celsius.toFixed(1)} °C`;
   if (e.bloodPressure) return `${e.bloodPressure.systolic}/${e.bloodPressure.diastolic} mmHg`;
   if (e.bloodGlucose) return `${e.bloodGlucose.value} ${e.bloodGlucose.unit}`;
   if (e.sleep) {
-    const minutes = Math.round((Date.parse(e.occurredAt) - Date.parse(e.sleep.bedtime)) / 60_000);
-    return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+    const bed = new Date(e.sleep.bedtime);
+    const wake = new Date(e.occurredAt);
+    const minutes = Math.round((+wake - +bed) / 60_000);
+    const duration = minutes > 0 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : "";
+    const bedLabel = bed.toLocaleTimeString(undefined, { timeStyle: "short" });
+    const wakeLabel = wake.toLocaleTimeString(undefined, { timeStyle: "short" });
+    return duration ? `${bedLabel} → ${wakeLabel} · ${duration}` : `${bedLabel} → ${wakeLabel}`;
   }
   return e.period?.flow ?? "";
 }

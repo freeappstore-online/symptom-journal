@@ -5,6 +5,7 @@ import { LocationSketch } from "./BodyMap";
 import { EntryPhotos } from "./EntryPhotos";
 import { isReadingCategory, readingLabels } from "./store";
 import { entrySymptoms, readingValue } from "./logging";
+import { latestSymptoms } from "./monitoring";
 import { ReportCharts } from "./ReportCharts";
 import { ReportMonitoringSummary } from "./ReportMonitoring";
 import { LibrarySelect } from "./LibrarySelect";
@@ -142,7 +143,14 @@ function ReportDocument({ entries, profileName, selection, bounds, includeCharts
 
 function ReportEntry({ entry }: { entry: Entry }) {
   const { location, temperature, duration, notes, feelings, photos } = entry;
-  const symptoms = entrySymptoms(entry);
+  const symptoms = latestSymptoms(entry);
+  const original = entrySymptoms(entry);
+  const intensity =
+    symptoms.length
+      ? Math.round(
+          (symptoms.reduce((sum, item) => sum + item.severity, 0) / symptoms.length) * 10,
+        ) / 10
+      : undefined;
   const heading = location ? locationLabel(location) : temperature ? "Temperature" : isReadingCategory(entry.category) ? readingLabels[entry.category] : entry.category === "mental" ? "Mood" : "General symptoms";
   const showMap = location && location.mode !== "region" && (location.surface3d || location.illustration?.startsWith("adult-"));
   return (
@@ -159,19 +167,24 @@ function ReportEntry({ entry }: { entry: Entry }) {
             {symptoms.map((symptom, i) => (
               <li key={i} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">{displayLabel(symptom.name)}</span>
-                <span className="shrink-0 tabular-nums" aria-label={t("Severity {score} out of 10", { score: symptom.severity })}>{symptom.severity}/10</span>
+                <span className="shrink-0 tabular-nums font-semibold" aria-label={t("Severity {score} out of 10", { score: symptom.severity })}>{symptom.severity}/10</span>
               </li>
             ))}
             {feelings?.map((feeling, i) => (
               <li key={`feeling-${i}`}>
                 <div className="flex justify-between gap-3">
                   <span className="min-w-0 break-words">{displayLabel(feeling.name)}{feeling.kind === "mood" && <span className="text-muted"> {t("· Mood")}</span>}</span>
-                  <span className="shrink-0 tabular-nums" aria-label={t("Intensity {score} out of 10", { score: feeling.intensity })}>{feeling.intensity}/10</span>
+                  <span className="shrink-0 tabular-nums font-semibold" aria-label={t("Intensity {score} out of 10", { score: feeling.intensity })}>{feeling.intensity}/10</span>
                 </div>
                 {feeling.notes && <p className="whitespace-pre-wrap break-words text-muted">{feeling.notes}</p>}
               </li>
             ))}
           </ul>
+        )}
+        {!!entry.monitoring?.updates.length && original.length > 0 && (
+          <p className="mt-1 text-xs text-muted">
+            {t("Original entry")}: {original.map((item) => `${displayLabel(item.name)} ${item.severity}/10`).join(" · ")}
+          </p>
         )}
         {(temperature || isReadingCategory(entry.category)) && (
           <p className="mt-1 text-sm">
@@ -193,7 +206,12 @@ function ReportEntry({ entry }: { entry: Entry }) {
         <div className="mt-2 flex flex-wrap items-start gap-3">
           {showMap && (
             <figure className="w-40 max-w-full break-inside-avoid">
-              <LocationSketch value={location} readOnly showLabel={false} compact />
+              <LocationSketch value={location} readOnly showLabel={false} compact intensity={intensity} />
+              {intensity !== undefined && (
+                <figcaption className="mt-1 text-center text-xs font-semibold text-pain">
+                  {intensity}/10
+                </figcaption>
+              )}
             </figure>
           )}
           <EntryPhotos photos={photos} compact />

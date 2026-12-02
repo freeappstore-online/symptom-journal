@@ -40,7 +40,7 @@ export function GeneralFeelings({
       setError("You can record up to 20 feelings in one entry.");
       return;
     }
-    onChange([...value, { name, kind, intensity: 5, notes: "" }]);
+    onChange([...value, { name, kind, intensity: 0, notes: "" }]);
   };
   const add = () => {
     const name = custom.trim();
@@ -64,7 +64,7 @@ export function GeneralFeelings({
           // Preserve ratings, notes and custom selections when editing the library.
           const retained=value.filter(v=>ids.includes(key(v.name,v.kind)));
           const added=known.filter(v=>ids.includes(key(v.name,v.kind)) && !retained.some(old=>key(old.name,old.kind)===key(v.name,v.kind)))
-            .map(v=>({...v,intensity:5,notes:""}));
+            .map(v=>({...v,intensity:0,notes:""}));
           onChange([...retained,...added]);setLibrary(false);setError("");
         }}/>} 
       <details className="rounded-xl bg-panel px-4">

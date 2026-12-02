@@ -16,7 +16,7 @@ import {
   type Anchor,
 } from "./anatomy";
 import type { Location } from "./store";
-import { buttonPrimary, StepActions } from "./ui";
+import { buttonPrimary, buttonSecondary, StepActions } from "./ui";
 const Canvas = lazy(() => import("./AnatomyCanvas"));
 const guideStorageKey = "symptom-map:body-map-guide:v1";
 let guideSeenThisSession = false;
@@ -106,12 +106,13 @@ export function AnatomyPicker({
       {selected && surface && (
         <div className="space-y-3 rounded-3xl bg-sky-soft p-4">
           <SubregionField compact value={selected} onChange={setSelected} />
-          {focus && <div>
-            <button type="button" aria-pressed={!!surface.area} className="min-h-11 text-sm font-semibold text-accent underline" onClick={() => {
+          {focus && <div className="space-y-2">
+            <p className="text-sm font-semibold">{t("Does it cover a wider area?")}</p>
+            <button type="button" aria-pressed={!!surface.area} className={`${buttonSecondary} w-full`} onClick={() => {
               const next = setSurfaceMark(selected, "area", surface.area ? undefined : surface.point ?? surface.focus);
               setSelected({ ...next, view: selected.view, surface3d: { ...next.surface3d!, aspect: surface.aspect } });
             }}>{t(surface.area ? "Remove wider area" : "Mark a wider area")}</button>
-            {surface.area && <label className="block text-sm">{t("Area size")}<input aria-label={t("Pain area size")} type="range" min="8" max="80" className="block min-h-11 w-full accent-accent" value={Math.round(surface.radius * 1000)} onChange={e => setSelected({ ...selected, surface3d: { ...surface, radius: Number(e.target.value) / 1000 } })} /></label>}
+            {surface.area && <label className="block text-sm font-semibold">{t("Area size")}<input aria-label={t("Pain area size")} type="range" min="8" max="80" className="block min-h-11 w-full accent-accent" value={Math.round(surface.radius * 1000)} onChange={e => setSelected({ ...selected, surface3d: { ...surface, radius: Number(e.target.value) / 1000 } })} /></label>}
           </div>}
           {selection?.(selected)}
         </div>
@@ -145,6 +146,7 @@ export function AnatomySketch({
   readOnly = false,
   showLabel = true,
   compact = false,
+  intensity,
 }: {
   value: Location;
   onChange?: (l: Location) => void;
@@ -154,6 +156,7 @@ export function AnatomySketch({
   readOnly?: boolean;
   showLabel?: boolean;
   compact?: boolean;
+  intensity?: number;
 }) {
   const [history, setHistory] = useState<Location[]>([]);
   const [reference, setReference] = useState(false);
@@ -173,7 +176,10 @@ export function AnatomySketch({
     <div className="space-y-4">
       {!readOnly && (
         <div>
-
+          <h2 className="text-base font-semibold">
+            {stage === "area" ? t("Mark a wider area") : t("Mark an exact or most painful spot")}{" "}
+            <span className="text-sm font-normal text-muted">{t("(optional)")}</span>
+          </h2>
           <p className="mt-1 text-sm text-muted">
             {stage === "area"
               ? t("Tap the centre, then adjust the size.")
@@ -187,9 +193,15 @@ export function AnatomySketch({
         surface={s}
         readOnly={readOnly}
         compact={compact}
+        intensity={intensity}
         onPick={(a) => change(setSurfaceMark(value, target, a))}
       />
-      {showLabel && <p className="text-sm font-semibold">{displayLabel(locationLabel(value))}</p>}
+      {showLabel && (
+        <p className="text-sm font-semibold">
+          {displayLabel(locationLabel(value))}
+          {intensity !== undefined && ` · ${intensity}/10`}
+        </p>
+      )}
       {!readOnly && (
         <>
           <div className="flex flex-wrap gap-3">

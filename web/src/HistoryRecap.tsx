@@ -9,10 +9,11 @@ function Shape({index,x=0,y=0}:{index:number;x?:number;y?:number}) {
 }
 export function HistoryRecap({entries,onOpen}:{entries:Entry[];onOpen:(id:string)=>void}) {
  const all=observations(entries),series=[...new Map(all.map(r=>[r.key,r.label])).entries()];
- const [chosen,setChosen]=useState<string[]>([]),[picker,setPicker]=useState(false),[error,setError]=useState("");
+ const [chosen,setChosen]=useState<string[]|null>(null),[picker,setPicker]=useState(false),[error,setError]=useState("");
  const [range,setRange]=useState(28),[group,setGroup]=useState(1),[metric,setMetric]=useState<"severity"|"frequency">("severity");
- const existing=chosen.filter(k=>series.some(([id])=>id===k));
- const keys=existing.length?existing:series.slice(0,1).map(([id])=>id);
+ const defaultKeys=series.slice(0,5).map(([id])=>id);
+ const existing=(chosen??defaultKeys).filter(k=>series.some(([id])=>id===k));
+ const keys=existing.length?existing:defaultKeys;
  const window=range?recentWindow(range):{start:Math.min(Date.now(),...all.map(r=>r.time)),end:Date.now()};
  const lines=keys.map(key=>({key,label:series.find(([id])=>id===key)![1],buckets:trendBuckets(all.filter(r=>r.key===key&&r.time>=window.start&&r.time<=window.end),window.start,window.end,group)}));
  const max=metric==="severity"?10:Math.max(1,...lines.flatMap(l=>l.buckets.map(b=>b.count)));

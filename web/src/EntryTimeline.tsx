@@ -10,6 +10,25 @@ export function dateOffset(day: string, offset: number): string {
     .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
 }
 
+/** Parse `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM` as local wall time (not UTC). */
+export function parseLocalInput(value: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value.trim());
+  if (!match) return Date.parse(value);
+  return new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4] ?? 0),
+    Number(match[5] ?? 0),
+    Number(match[6] ?? 0),
+  ).getTime();
+}
+
+export function toIsoFromLocalInput(value: string): string {
+  const time = parseLocalInput(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : "";
+}
+
 export function PeriodDays({ selected, logged, onSelect }: {
   selected: string;
   logged: ReadonlySet<string>;
@@ -51,16 +70,34 @@ export function PeriodDays({ selected, logged, onSelect }: {
   );
 }
 
+function clockLabel(value: string): string {
+  const time = parseLocalInput(value);
+  if (!Number.isFinite(time)) return "—";
+  return new Date(time).toLocaleTimeString(formatLocale(), { timeStyle: "short" });
+}
+
 export function SleepTimeline({ bed, wake }: { bed: string; wake: string }) {
-  const minutes = Math.round((Date.parse(wake) - Date.parse(bed)) / 60_000);
-  const ready = minutes > 0;
+  const bedTime = parseLocalInput(bed);
+  const wakeTime = parseLocalInput(wake);
+  const minutes = Math.round((wakeTime - bedTime) / 60_000);
+  const ready = Number.isFinite(bedTime) && Number.isFinite(wakeTime) && minutes > 0;
   const hours = ready ? Math.floor(minutes / 60) : 0;
   const remaining = ready ? minutes % 60 : 0;
   const crossesMidnight = ready && bed.slice(0, 10) !== wake.slice(0, 10);
   return (
     <div className="rounded-2xl bg-violet-soft p-4 text-ink">
-      <p className="text-xs font-semibold">{t("Time in bed")}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums" aria-live="polite">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-xs font-semibold">{t("Went to bed")}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums">{bed ? clockLabel(bed) : "—"}</p>
+        </div>
+        <div>
+          <p className="text-xs font-semibold">{t("Woke up")}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums">{wake.includes("T") ? clockLabel(wake) : "—"}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs font-semibold text-muted">{t("Time in bed")}</p>
+      <p className="mt-0.5 text-lg font-bold tabular-nums" aria-live="polite">
         {ready ? t("{hours} h {minutes} min", { hours, minutes: remaining }) : "—"}
       </p>
       <div className="mt-3 flex items-center gap-2 text-violet" aria-hidden="true">
@@ -68,8 +105,7 @@ export function SleepTimeline({ bed, wake }: { bed: string; wake: string }) {
         <div className="relative h-1.5 flex-1 rounded-full bg-panel">
           {ready && <div className="h-full rounded-full bg-violet" />}
           {crossesMidnight && <div className="absolute inset-y-0 w-0.5 bg-panel" style={{
-            // Keep the midnight marker proportional to the selected interval.
-            left: `${Math.max(0, Math.min(100, 100 * (Date.parse(dateOffset(bed.slice(0, 10), 1) + "T00:00") - Date.parse(bed)) / (Date.parse(wake) - Date.parse(bed))))}%`,
+            left: `${Math.max(0, Math.min(100, 100 * (parseLocalInput(dateOffset(bed.slice(0, 10), 1) + "T00:00") - bedTime) / (wakeTime - bedTime)))}%`,
           }} />}
         </div>
         <Sunrise className="size-5 shrink-0" />

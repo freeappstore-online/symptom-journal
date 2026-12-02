@@ -179,6 +179,7 @@ function LegacyLocationSketch({
   showVisual = true,
   showLabel = true,
   compact = false,
+  intensity,
 }: {
   value: Location;
   onChange?: (l: Location) => void;
@@ -189,6 +190,7 @@ function LegacyLocationSketch({
   showVisual?: boolean;
   showLabel?: boolean;
   compact?: boolean;
+  intensity?: number;
 }) {
   const [internalStage, setStage] = useState<"area" | "spot">("area");
   const stage = controlledStage ?? internalStage;
@@ -261,9 +263,9 @@ function LegacyLocationSketch({
           <h2
             ref={stepHeading}
             tabIndex={-1}
-            className="sr-only"
+            className="text-base font-semibold"
           >
-            {stage === "area" ? t("Wider pain area") : t("Most painful point")}{" "}
+            {stage === "area" ? t("Mark a wider area") : t("Mark an exact or most painful spot")}{" "}
             <span className="text-sm font-normal text-muted">{t("(optional)")}</span>
           </h2>
           <p id={hint} className="mt-2 text-sm text-muted">
@@ -271,7 +273,12 @@ function LegacyLocationSketch({
           </p>
         </div>
       )}
-      {showLabel && <p className="text-xs text-muted">{displayLabel(value.region)} · {value.view === "front" ? t("Front") : t("Back")} · {t("Patient’s perspective")}</p>}
+      {showLabel && (
+        <p className="text-xs text-muted">
+          {displayLabel(value.region)} · {value.view === "front" ? t("Front") : t("Back")} · {t("Patient’s perspective")}
+          {intensity !== undefined && ` · ${intensity}/10`}
+        </p>
+      )}
       <svg
         viewBox="0 0 100 100"
         role="img"
@@ -338,32 +345,50 @@ function LegacyLocationSketch({
             <Silhouette view={value.view} />
           </svg>
         )}
-        {placed.area && (
-          <ellipse
-            cx={value.center.x}
-            cy={value.center.y}
-            rx={value.width / 2}
-            ry={value.height / 2}
-            className="fill-sky/25 stroke-sky"
-            strokeWidth=".8"
-          />
-        )}
-        {placed.spot && (
-          <g>
-            <circle
-              cx={value.spot.x}
-              cy={value.spot.y}
-              r="4"
-              className="fill-pain-soft stroke-pain"
+        {placed.area && (() => {
+          const score = Math.min(10, Math.max(0, intensity ?? 5));
+          const scale = 0.75 + (score / 10) * 0.7;
+          return (
+            <ellipse
+              cx={value.center.x}
+              cy={value.center.y}
+              rx={(value.width / 2) * scale}
+              ry={(value.height / 2) * scale}
+              className="fill-sky/25 stroke-sky"
               strokeWidth=".8"
             />
-            <path
-              d={`M${value.spot.x - 2} ${value.spot.y}h4M${value.spot.x} ${value.spot.y - 2}v4`}
-              className="stroke-pain"
-              strokeWidth=".8"
-            />
-          </g>
-        )}
+          );
+        })()}
+        {placed.spot && (() => {
+          const score = Math.min(10, Math.max(0, intensity ?? 5));
+          const r = 2.2 + (score / 10) * 4.5;
+          return (
+            <g>
+              <circle
+                cx={value.spot.x}
+                cy={value.spot.y}
+                r={r}
+                className="fill-pain-soft stroke-pain"
+                strokeWidth=".8"
+              />
+              <path
+                d={`M${value.spot.x - 2} ${value.spot.y}h4M${value.spot.x} ${value.spot.y - 2}v4`}
+                className="stroke-pain"
+                strokeWidth=".8"
+              />
+              {readOnly && intensity !== undefined && (
+                <text
+                  x={value.spot.x}
+                  y={value.spot.y - r - 2}
+                  textAnchor="middle"
+                  className="fill-pain text-[6px] font-bold"
+                >
+                  {intensity}/10
+                </text>
+              )}
+            </g>
+          );
+        })()}
       </svg>
       {readOnly && value.mode === "region" && (
         <p className="text-sm text-muted">

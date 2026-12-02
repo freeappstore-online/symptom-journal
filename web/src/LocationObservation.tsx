@@ -25,7 +25,7 @@ export function LocationObservation({location,value,onChange,options,quickPick,m
        const selected = value.some(symptom => symptom.name === name);
        return <button type="button" key={name} aria-pressed={selected} disabled={!selected && value.length >= 20}
          className={`${mood ? "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-2 text-center" : "min-h-11 rounded-full px-3"} border text-sm ${selected ? "border-accent bg-accent-soft font-semibold" : "border-line bg-panel"} disabled:opacity-50`}
-         onClick={() => onChange(selected ? value.filter(symptom => symptom.name !== name) : [...value, { name, severity: 5 }])}>
+         onClick={() => onChange(selected ? value.filter(symptom => symptom.name !== name) : [...value, { name, severity: 0 }])}>
          {MoodIcon && <MoodIcon className="size-5 text-accent" aria-hidden="true" />}
          <span>{selected && <span aria-hidden="true">✓ </span>}{displayLabel(name)}</span>
        </button>;
@@ -39,7 +39,7 @@ export function LocationObservation({location,value,onChange,options,quickPick,m
      options={labels.map(label=>({id:label,label}))} selected={value.map(v=>v.name)}
      onClose={()=>setOpen(false)}
      onDone={(ids,toSave)=>{
-       onChange(ids.map(name=>value.find(v=>v.name===name)??{name,severity:5}));
+       onChange(ids.map(name=>value.find(v=>v.name===name)??{name,severity:0}));
        if(toSave.length)onSaveCustom?.(toSave);
        setOpen(false);
      }}

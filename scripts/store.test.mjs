@@ -143,6 +143,13 @@ test("period and metric records preserve readings through backup validation and 
     { ...base, id: "pressure", category: "bloodPressure", bloodPressure: { systolic: 118, diastolic: 76 } },
     { ...base, id: "glucose", category: "bloodGlucose", bloodGlucose: { value: 5.4, unit: "mmol/L", context: "Fasting" } },
     { ...base, id: "period", category: "period", period: { flow: "Light flow" } },
+    {
+      ...base,
+      id: "sleep",
+      category: "sleep",
+      occurredAt: "2026-11-05T06:30:00.000Z",
+      sleep: { bedtime: "2026-11-04T22:00:00.000Z", quality: "Good" },
+    },
   ];
   const diary = { ...emptyDiary(), profiles: [profile], entries };
   const saved = validateDiary(JSON.parse(JSON.stringify(diary)));
@@ -152,6 +159,10 @@ test("period and metric records preserve readings through backup validation and 
   assert.throws(() => validateDiary({ ...diary, entries: [{ ...entries[0], bloodPressure: { systolic: 118 } }] }));
   assert.throws(() => validateDiary({ ...diary, entries: [{ ...entries[1], bloodGlucose: { ...entries[1].bloodGlucose, unit: "g" } }] }));
   assert.throws(() => validateDiary({ ...diary, entries: [{ ...entries[2], severity: 5 }] }));
+  assert.throws(() => validateDiary({
+    ...diary,
+    entries: [{ ...entries[3], sleep: { bedtime: "2026-11-05T07:00:00.000Z", quality: "Good" } }],
+  }));
 });
 
 

@@ -44,6 +44,8 @@ type Props = {
   readOnly?: boolean;
   compact?: boolean;
   reference?: boolean;
+  /** 0–10 severity; scales mark size on read-only/report views. */
+  intensity?: number;
 };
 function CanvasSurface(props: Props) {
   const modelId = props.surface?.model ?? props.model ?? MODEL_ID;
@@ -224,7 +226,13 @@ function CanvasSurface(props: Props) {
             uniforms: {
               origin: { value: vec(s.area.position) },
               direction: { value: vec(s.area.normal) },
-              radius: { value: s.radius },
+              radius: {
+                value:
+                  s.radius *
+                  (0.7 +
+                    (Math.min(10, Math.max(0, current.current.intensity ?? 5)) / 10) *
+                      0.9),
+              },
               tint: {
                 value: new THREE.Color(css.getPropertyValue("--sky").trim()),
               },
@@ -250,8 +258,10 @@ function CanvasSurface(props: Props) {
       }
       const anchor = s.point ?? (!s.area ? s.focus : undefined);
       if (anchor) {
+        const score = Math.min(10, Math.max(0, current.current.intensity ?? 5));
+        const sphereR = (s.point ? 0.0022 : 0.0018) + (score / 10) * 0.0075;
         const dot = new THREE.Mesh(
-          new THREE.SphereGeometry(s.point ? 0.0035 : 0.003, 16, 12),
+          new THREE.SphereGeometry(sphereR, 16, 12),
           new THREE.MeshBasicMaterial({
             color: css.getPropertyValue(s.point ? "--pain" : "--accent").trim(),
           }),
@@ -442,7 +452,7 @@ function CanvasSurface(props: Props) {
       renderer.domElement.remove();
     };
   }, [attempt, props.reference, props.compact, modelId]);
-  useEffect(() => { api.current?.paint(); }, [props.surface, props.historyMarks, props.heatMetric]);
+  useEffect(() => { api.current?.paint(); }, [props.surface, props.historyMarks, props.heatMetric, props.intensity]);
   useEffect(() => { api.current?.view("reset"); }, [props.focus]);
   return (
     <div className="space-y-3">

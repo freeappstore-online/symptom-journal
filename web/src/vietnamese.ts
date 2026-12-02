@@ -1209,6 +1209,10 @@ export const vietnamese: Readonly<Record<string, string>> = {
   "Stop monitoring": "Dừng theo dõi",
   "Resume monitoring": "Theo dõi lại",
   "Start monitoring": "Bắt đầu theo dõi",
+  "Current check-in": "Lần kiểm tra hiện tại",
+  "No mood logs in this period.": "Không có nhật ký cảm xúc trong khoảng thời gian này.",
+  "No period logs in this period.": "Không có nhật ký kinh nguyệt trong khoảng thời gian này.",
+  "No sleep logs in this period.": "Không có nhật ký giấc ngủ trong khoảng thời gian này.",
   "Track this symptom over time": "Theo dõi triệu chứng này theo thời gian",
   "Start monitoring to add check-ins later without creating a new entry each day.":
     "Bắt đầu theo dõi để thêm lần kiểm tra sau mà không cần tạo ghi chép mới mỗi ngày.",

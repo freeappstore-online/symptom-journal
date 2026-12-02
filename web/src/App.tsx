@@ -1,9 +1,9 @@
-import { dateOffset, PeriodDays, SleepTimeline } from "./EntryTimeline";
+import { dateOffset, parseLocalInput, PeriodDays, SleepTimeline, toIsoFromLocalInput } from "./EntryTimeline";
 import { Droplet } from "lucide-react";
 import { t, displayLabel, formatLocale, language, matchesLabel, setLanguage } from "./language";
 import { ReportPage } from "./ReportPage";
 import { HelpPage } from "./HelpPage";
-import { SummaryOverview } from "./SummaryOverview";
+import { SummaryOverview, SummarySection } from "./SummaryOverview";
 import { HistoryCalendar } from "./HistoryCalendar";
 import { BodyHistory } from "./BodyHistory";
 import { LibrarySelect } from "./LibrarySelect";
@@ -47,7 +47,6 @@ import {
   monitoringChangeLog,
   monitoringCheckpointCount,
   monitoringCheckpoints,
-  updateSymptoms,
 } from "./monitoring";
 import { MonitoringChangeLog, MonitoringIntensityChart } from "./ReportMonitoring";
 import { fas } from "./platform";
@@ -341,7 +340,7 @@ export default function App() {
     navigate("/");
   };
   return (
-    <div className="[&_.fas-main]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:[&_.fas-main]:pb-0 [&:has(>div>footer)_.fas-main]:pb-[calc(7rem+env(safe-area-inset-bottom))] sm:[&:has(>div>footer)_.fas-main]:pb-[calc(2.5rem+env(safe-area-inset-bottom))] [&:has(>div>footer)_nav[data-journal-nav]]:bottom-[calc(2.5rem+env(safe-area-inset-bottom))] [&>div>header>div:first-child>a]:hidden [&>div>header>div:first-child>span]:text-accent [&>div>header>div:first-child>span]:font-extrabold [&>div>header>div:first-child>span]:text-base sm:[&>div>header>div:first-child>span]:text-lg [&>div>header]:flex-wrap [&>div>header]:gap-y-2 [&>div>header_button.bg-accent]:text-paper">
+    <div className="[&_.fas-main]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:[&_.fas-main]:pb-0 [&:has(>div>footer)_.fas-main]:pb-[calc(7rem+env(safe-area-inset-bottom))] sm:[&:has(>div>footer)_.fas-main]:pb-[calc(2.5rem+env(safe-area-inset-bottom))] [&:has(>div>footer)_nav[data-journal-nav]]:bottom-[calc(2.5rem+env(safe-area-inset-bottom))] [&>div>header>div:first-child>a]:hidden [&>div>header>div:first-child>span]:text-accent [&>div>header>div:first-child>span]:font-extrabold [&>div>header>div:first-child>span]:text-base sm:[&>div>header>div:first-child>span]:text-lg [&>div>header]:flex-wrap [&>div>header]:gap-y-2 [&>div>header_button.bg-accent]:text-paper [&>div>header>div:last-child>button.bg-accent]:hidden">
       <Shell app={fas} appName="Symptom Journal" signInLabel={t("Sign in")} nav={NAV.map(item => ({...item, label:t(item.label), title:locale === "en" ? item.title : `${t(item.label)} — Symptom Journal`}))} onNavigate={navigate} renderNav={({items,currentPath,onNavigate})=><nav data-journal-nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-50 flex justify-around gap-1 border-t border-line bg-panel px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-lg sm:static sm:border-0 sm:p-0 sm:shadow-none">
           {items.map(item=><a key={item.href} href={item.href} aria-current={currentPath===item.href?"page":undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();onNavigate(item.href);}}} className="flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 sm:px-4 text-xs font-bold text-muted aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent sm:flex-row sm:text-sm"><Icon name={item.href === "/" ? "home" : item.href === "/history" ? "chart" : item.href === "/report" ? "report" : "settings"}/><span>{item.label}</span></a>)}
         </nav>}>
@@ -638,7 +637,7 @@ export default function App() {
                   selection={l=><LocationObservation location={l} value={entrySymptoms(draft ?? (entryId?entry:undefined))}
                     custom={(diary.customSymptoms??[]).filter(c=>c.profileId===profile.id && c.scope===libraryScope(l,"body")).map(c=>c.name)}
                     onSaveCustom={names=>saveCustom(names,libraryScope(l,"body"))}
-                    onChange={symptoms=>setDraft(old=>({...old,kind:"symptom",symptoms:symptoms.length?symptoms:undefined,symptom:symptoms[0]?.name??"",severity:symptoms[0]?.severity??5,occurredAt:old?.occurredAt??entry?.occurredAt??new Date().toISOString(),duration:old?.duration??entry?.duration??"",notes:old?.notes??entry?.notes??"",photos:old?.photos??entry?.photos}))}/>}
+                    onChange={symptoms=>setDraft(old=>({...old,kind:"symptom",symptoms:symptoms.length?symptoms:undefined,symptom:symptoms[0]?.name??"",severity:symptoms[0]?.severity??0,occurredAt:old?.occurredAt??entry?.occurredAt??new Date().toISOString(),duration:old?.duration??entry?.duration??"",notes:old?.notes??entry?.notes??"",photos:old?.photos??entry?.photos}))}/>}
                   onSkip={() => start("physical")}
                   showVisual={profileModel(profile) !== null}
                   onChoose={(l) => {
@@ -674,7 +673,7 @@ export default function App() {
                   const nextNames = (values.symptoms?.length
                     ? values.symptoms
                     : values.symptom
-                      ? [{ name: values.symptom, severity: values.severity ?? 5 }]
+                      ? [{ name: values.symptom, severity: values.severity ?? 0 }]
                       : []
                   )
                     .map((item) => item.name.trim().toLowerCase())
@@ -696,17 +695,30 @@ export default function App() {
                       ? { status: "ended", updates: preservedUpdates }
                       : undefined;
                   const { monitor: _monitor, ...fields } = values as typeof values & { monitor?: boolean };
+                  const reading = isReadingCategory(category);
                   const e: Entry = {
                     ...fields,
                     category,
                     kind,
-                    symptom:isReadingCategory(category)?readingLabels[category]:values.symptoms?.[0]?.name??values.symptom,
-                    severity:isReadingCategory(category)?undefined:values.symptoms?.[0]?.severity??values.severity,
-                    ...(feelings.length?{feelings}:{}),
-                    ...(monitoring ? { monitoring } : {}),
+                    symptom: reading ? readingLabels[category] : values.symptoms?.[0]?.name ?? values.symptom,
+                    severity: reading ? undefined : values.symptoms?.[0]?.severity ?? values.severity ?? 0,
                     id: entryId ?? crypto.randomUUID(),
                     profileId: profile.id,
-                    location,
+                    location: reading ? null : location,
+                    ...(reading
+                      ? {}
+                      : {
+                          ...(feelings.length ? { feelings } : {}),
+                          ...(monitoring ? { monitoring } : {}),
+                        }),
+                    ...(reading
+                      ? {
+                          symptoms: undefined,
+                          feelings: undefined,
+                          monitoring: undefined,
+                          duration: fields.duration || "",
+                        }
+                      : {}),
                   };
                   const next = {
                     ...diary,
@@ -770,15 +782,61 @@ export default function App() {
                       )}
                     </div>
                     {entry.kind !== "general" && !isReadingCategory(entry.category) && !entry.symptoms && (
-                      <SeverityRating value={entry.severity} />
+                      <SeverityRating value={latestSymptoms(entry)[0]?.severity ?? entry.severity} />
                     )}
                   </div>
-                  {entry.monitoring && (
-                    <p className="mt-3 text-sm text-muted">
-                      {t("Original details stay saved. Each check-in adds a new update for the same symptom.")}
-                    </p>
-                  )}
-                  {!!entry.symptoms?.length && <ul className="mt-4 divide-y divide-line">{entrySymptoms(entry).map(s=><li key={s.name} className="flex items-center justify-between py-3"><span>{displayLabel(s.name)}</span><SeverityRating value={s.severity}/></li>)}</ul>}
+                  {(() => {
+                    const currentScores = latestSymptoms(entry);
+                    const originalScores = entrySymptoms(entry);
+                    const hasCheckIns = !!entry.monitoring?.updates.length;
+                    const latestUpdate = hasCheckIns
+                      ? entry.monitoring!.updates.reduce((a, b) =>
+                          Date.parse(a.occurredAt) >= Date.parse(b.occurredAt) ? a : b,
+                        )
+                      : null;
+                    return (
+                      <>
+                        {!!currentScores.length && (
+                          <div className={`mt-4 rounded-2xl px-4 py-3 ${hasCheckIns ? "bg-accent-soft" : ""}`}>
+                            {hasCheckIns && (
+                              <p className="text-xs font-semibold text-accent">
+                                {t("Current check-in")} · {when(latestUpdate!.occurredAt)}
+                              </p>
+                            )}
+                            <ul className={`${hasCheckIns ? "mt-2" : ""} divide-y divide-line`}>
+                              {currentScores.map((s) => (
+                                <li key={s.name} className="flex items-center justify-between py-3">
+                                  <span className="font-semibold">{displayLabel(s.name)}</span>
+                                  <SeverityRating value={s.severity} />
+                                </li>
+                              ))}
+                            </ul>
+                            {latestUpdate?.notes && (
+                              <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted">{latestUpdate.notes}</p>
+                            )}
+                          </div>
+                        )}
+                        {hasCheckIns && !!originalScores.length && (
+                          <details className="mt-3 rounded-2xl bg-paper px-4 py-2">
+                            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-muted">
+                              {t("Original entry")} · {when(entry.occurredAt)}
+                            </summary>
+                            <ul className="divide-y divide-line pb-2">
+                              {originalScores.map((s) => (
+                                <li key={s.name} className="flex items-center justify-between py-2 text-sm">
+                                  <span>{displayLabel(s.name)}</span>
+                                  <span className="tabular-nums text-muted">{s.severity}/10</span>
+                                </li>
+                              ))}
+                            </ul>
+                            {entry.notes && (
+                              <p className="pb-2 whitespace-pre-wrap break-words text-xs text-muted">{entry.notes}</p>
+                            )}
+                          </details>
+                        )}
+                      </>
+                    );
+                  })()}
                   {entry.temperature && <p className="mt-3 text-sm text-muted">{displayLabel(entry.temperature.method) || t("Measurement site not recorded")}</p>}
                   {entry.sleep && <p className="mt-3 text-sm text-muted">{t("Went to bed")} · {when(entry.sleep.bedtime)}{entry.sleep.quality && ` · ${t(entry.sleep.quality)}`}</p>}
                   {entry.bloodGlucose?.context && <p className="mt-3 text-sm text-muted">{displayLabel(entry.bloodGlucose.context)}</p>}
@@ -800,6 +858,7 @@ export default function App() {
                     <LocationSketch
                       value={entry.location}
                       readOnly
+                      intensity={latestSymptoms(entry)[0]?.severity}
                       showVisual={
                         entry.location.illustration === "adult-female" ||
                         entry.location.illustration === "adult-male"
@@ -813,7 +872,7 @@ export default function App() {
                     />
                   )}
                   <EntryPhotos photos={entry.photos} />
-                  {entry.notes && (
+                  {!entry.monitoring?.updates.length && entry.notes && (
                     <div className="mt-5 rounded-3xl bg-sky-soft p-4">
                       <h3 className="mb-2 text-sm font-semibold">{t("Your notes")}</h3>
                       <p className="whitespace-pre-wrap break-words">
@@ -821,26 +880,6 @@ export default function App() {
                       </p>
                     </div>
                   )}
-                  {!!entry.monitoring?.updates.length && (() => {
-                    const latest = entry.monitoring.updates.reduce((a, b) =>
-                      Date.parse(a.occurredAt) >= Date.parse(b.occurredAt) ? a : b,
-                    );
-                    const scores = updateSymptoms(entry, latest);
-                    return (
-                      <div className="mt-5 rounded-2xl bg-accent-soft px-4 py-3">
-                        <p className="text-xs font-semibold text-accent">{t("Latest check-in")} · {when(latest.occurredAt)}</p>
-                        <ul className="mt-2 space-y-1 text-sm">
-                          {scores.map((s) => (
-                            <li key={s.name} className="flex justify-between gap-3">
-                              <span>{displayLabel(s.name)}</span>
-                              <span className="tabular-nums font-semibold">{s.severity}/10</span>
-                            </li>
-                          ))}
-                        </ul>
-                        {latest.notes && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted">{latest.notes}</p>}
-                      </div>
-                    );
-                  })()}
                   {entry.monitoring && (() => {
                     const checkpoints = monitoringCheckpoints(entry);
                     const changes = monitoringChangeLog(entry);
@@ -1026,20 +1065,23 @@ export default function App() {
               (profile ? (
                 <>
                   <SummaryOverview key={profile.id} entries={entries} onOpen={openEntry} />
-                  <label className="block space-y-2 text-sm font-bold">{t("Body-part history")}
-                    <LibrarySelect label={t("Filter history by body part")} value={historyPart} onChange={setHistoryPart} options={[{id:"",label:"All entries"},...[...new Set(entries.flatMap(e=>e.location?[e.location.region,specificLocationName(e.location)]:[]))].sort().map(label=>({id:label,label}))]}/>
-
-                  </label>
-                  <TemperatureHistory entries={historyEntries} onOpen={id=>{const e=entries.find(e=>e.id===id);if(e)openEntry(e);}}/>
-                  <BodyHistory entries={entries} onOpen={id=>{const found=entries.find(e=>e.id===id);if(found)openEntry(found);}}/>
-                  <HistoryRecap
-                    key={profile.id}
-                    entries={historyEntries}
-                    onOpen={(id) => {
-                      const found = entries.find((e) => e.id === id);
-                      if (found) openEntry(found);
-                    }}
-                  />
+                  <SummarySection title="General symptoms" hint="Fatigue, nausea and more">
+                    <HistoryRecap
+                      key={profile.id}
+                      entries={historyEntries}
+                      onOpen={(id) => {
+                        const found = entries.find((e) => e.id === id);
+                        if (found) openEntry(found);
+                      }}
+                    />
+                  </SummarySection>
+                  <SummarySection title="Body map history" hint="Mark where you feel it">
+                    <label className="block space-y-2 text-sm font-bold">{t("Body-part history")}
+                      <LibrarySelect label={t("Filter history by body part")} value={historyPart} onChange={setHistoryPart} options={[{id:"",label:"All entries"},...[...new Set(entries.flatMap(e=>e.location?[e.location.region,specificLocationName(e.location)]:[]))].sort().map(label=>({id:label,label}))]}/>
+                    </label>
+                    <BodyHistory entries={entries} onOpen={id=>{const found=entries.find(e=>e.id===id);if(found)openEntry(found);}}/>
+                    <TemperatureHistory entries={historyEntries} onOpen={id=>{const e=entries.find(e=>e.id===id);if(e)openEntry(e);}}/>
+                  </SummarySection>
                   <label className="block">
                     <span className="sr-only">{t("Search your diary")}</span>
                     <SearchInput
@@ -1381,16 +1423,23 @@ function RecordForm({entry,relatedEntries,onOpenEntry,location,onSave,onLocation
  const [duration,setDuration]=useState(entry?.duration??""),[notes,setNotes]=useState(entry?.notes??""),[photos,setPhotos]=useState(entry?.photos??[]),[busy,setBusy]=useState(false);
  const [temperature,setTemperature]=useState(entry?.temperature?.celsius.toString()??""),[unit,setUnit]=useState("C"),[method,setMethod]=useState(entry?.temperature?.method??"");
  const [monitor,setMonitor]=useState(entry?.monitoring?.status === "active");
- const [bedtime, setBedtime] = useState(entry?.sleep ? asLocalInput(entry.sleep.bedtime) : "");
+ const [bedtime, setBedtime] = useState(() => {
+   if (entry?.sleep) return asLocalInput(entry.sleep.bedtime);
+   if (category !== "sleep") return "";
+   const wake = entry ? asLocalInput(entry.occurredAt) : localTime();
+   return dateOffset(wake.slice(0, 10), -1) + "T22:00";
+ });
  const existingPeriod = category === "period" ? relatedEntries.find(item =>
    item.period && asLocalInput(item.occurredAt).slice(0, 10) === occurredAt.slice(0, 10),
  ) : undefined;
- const validSleep = occurredAt.includes("T") && Number.isFinite(Date.parse(bedtime)) && Date.parse(bedtime) < Date.parse(occurredAt);
+ const bedMs = parseLocalInput(bedtime);
+ const wakeMs = parseLocalInput(occurredAt);
+ const validSleep = occurredAt.includes("T") && Number.isFinite(bedMs) && Number.isFinite(wakeMs) && bedMs < wakeMs;
  const celsius=unit==="C"?Number(temperature):(Number(temperature)-32)*5/9;
  const valid=category==="temperature" ? temperature!=="" && celsius>=30 && celsius<=45
    : category === "sleep" ? validSleep : isReadingCategory(category) || symptoms.length>0 || feelings.length>0;
  const snapshot=()=>({symptom:symptoms[0]?.name??entry?.symptom??"",severity:symptoms[0]?.severity??entry?.severity,symptoms:symptoms.length?symptoms:undefined,
-   occurredAt:occurredAt && Number.isFinite(Date.parse(occurredAt))?new Date(occurredAt).toISOString():new Date().toISOString(),duration,notes,photos,
+   occurredAt:occurredAt && Number.isFinite(parseLocalInput(occurredAt))?toIsoFromLocalInput(occurredAt):new Date().toISOString(),duration,notes,photos,
    ...(entry?.monitoring?{monitoring:entry.monitoring}:{}),
    monitor,
    ...(category==="temperature"?{temperature:{celsius:Math.round(celsius*100)/100,method}}:{})});
@@ -1410,10 +1459,20 @@ function RecordForm({entry,relatedEntries,onOpenEntry,location,onSave,onLocation
      const flow = periodFlows.find(flow => flow === data.get("flow"));
      if (flow) onSave({ ...values, period: { flow } });
    } else if (category === "sleep") {
-     onSave({ ...values, sleep: {
-       bedtime: new Date(bedtime).toISOString(),
-       quality: sleepQualities.find(quality => quality === data.get("sleepQuality")) ?? "",
-     } });
+     const wakeIso = toIsoFromLocalInput(occurredAt);
+     const bedIso = toIsoFromLocalInput(bedtime);
+     if (!wakeIso || !bedIso || parseLocalInput(bedtime) >= parseLocalInput(occurredAt)) return;
+     onSave({
+       symptom: "",
+       occurredAt: wakeIso,
+       duration: "",
+       notes,
+       photos,
+       sleep: {
+         bedtime: bedIso,
+         quality: sleepQualities.find(quality => quality === data.get("sleepQuality")) ?? "",
+       },
+     });
    } else onSave(values);};
  return <form id="entry-form" className="space-y-5" onSubmit={submit}>
    {category==="body" ? <><div className="flex items-center justify-between gap-3"><h2 className="text-lg">{location?displayLabel(specificLocationName(location)):t("No location")}</h2><button type="button" className="min-h-11 text-sm text-accent underline" disabled={busy} onClick={()=>onLocation(snapshot())}>{t("Edit body part")}</button></div>
@@ -1568,8 +1627,8 @@ function MonitoringUpdateForm({
     const update: MonitoringUpdate = {
       id: crypto.randomUUID(),
       occurredAt:
-        occurredAt && Number.isFinite(Date.parse(occurredAt))
-          ? new Date(occurredAt).toISOString()
+        occurredAt && Number.isFinite(parseLocalInput(occurredAt))
+          ? toIsoFromLocalInput(occurredAt)
           : new Date().toISOString(),
       notes,
       ...(photos.length ? { photos } : {}),
