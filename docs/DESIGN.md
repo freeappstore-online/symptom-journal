@@ -132,3 +132,29 @@ All-body heat map now consumes all current-profile mapped entries, independent o
 ## 6 November — navigation and dark appearance
 User requested removing the header Free wordmark. Hidden only the SDK header's store link using an app wrapper utility; footer attribution retained. SDK Shell remains; renderNav provides permanent bottom Diary/History/Settings links on phones, inline links on larger screens. Safe-area padding and current-page state provided. Dark surfaces changed to quieter navy layers with brighter anatomy and less prominent dividers, retaining readable teal and blue accents. Build and57tests pass; device visual review pending.
 SDK0.16.0 declares AuthProvider google and signIn(provider). Google sign-in can use platform auth if provider configured; not implemented because user requested a proposal. Authentication alone does not encrypt/sync browser diary. Cloud sync or Drive backup needs explicit storage design and user consent; no health data moved. Broader names proposed in conversation, no rename applied before user choice.
+
+## 3 December 2026 — UX/UI sign-off report (Symptom Journal)
+
+Live app: https://symptom-journal.freeappstore.online · shipped commit `7b379e1` (Deploy to R2, CI and Platform Compliance succeeded). Scope: reviewer UX issues 1–6, symptom-history default, and restoring “Mark a wider area” visibility. Continuous monitoring and adaptive intensity charts from earlier commits remain in place. Praise retained: body-map severity colouring, overall navigation clarity.
+
+### Issues fixed
+
+1. **Sign in leaves the diary / opens GitHub.** Platform Shell `SignInButton` calls GitHub OAuth and navigates away from the local diary. The header Sign in control is now hidden for this standalone app. Diary backup remains JSON export in Settings; platform account is not required for local records.
+2. **Severity starts at 5.** New symptom and mood ratings now default to **0** (none) in LocationObservation, GeneralFeelings, draft mapping and `entrySymptoms` fallbacks, so an unchosen mid-scale value is not implied.
+3. **Report mark ignores severity.** Report and read-only maps previously used a fixed red/area size. Marks now scale by intensity (sphere radius and area circumference), with the score shown beside/under the map (`n/10`). Report lists continue to show severity text; monitored entries use latest check-in scores for mark size.
+4. **Mood / check-in current value buried.** Entry detail promoted **Current check-in** (latest scores) as the primary block; **Original entry** is collapsed for tracking. List rows already used latest severity; detail and report now match that hierarchy.
+5. **Sleep could not save; bedtime looked like duration only.** SleepTimeline now shows Went to bed / Woke up clock times first, with Time in bed secondary. Local `YYYY-MM-DDTHH:MM` parsing (`parseLocalInput` / `toIsoFromLocalInput`) avoids brittle `Date.parse` behaviour; new sleep drafts default bedtime to the prior evening 22:00; reading-category saves strip location/symptoms/feelings/monitoring so validation accepts the entry. Store tests cover valid sleep and reject bedtime-after-wake.
+6. **Summary too compacted.** Summary uses home-style accordion sections (Body symptoms, Mood & emotions, Body measurements, Period, Sleep, plus General symptoms / body-map history). Users open only what they need instead of scrolling one dense stack.
+
+### Suggestion and mapping clarity
+
+- **Symptom history default.** Comparison chart now preselects up to five stored symptom series instead of an empty chooser that silently fell back to one series.
+- **Mark a wider area.** Step headings are visible (not `sr-only`); AnatomyPicker presents a clear “Does it cover a wider area?” action with a full-width button and area-size control.
+
+### Related monitoring UX (already live)
+
+Start monitoring is a primary teal CTA with helper copy; Keep monitoring over days is highlighted on save. Intensity-over-time charts adapt minute/hour/day/week scales from check-in spacing. Photo count cap removed earlier.
+
+### Verification
+
+`corepack pnpm typecheck` and `corepack pnpm test` (74 tests) passed before push. Public bundle verified for Current check-in, sleep empty-state copy, Body map history and monitoring CTA strings. Device visual QA of gesture/map still recommended; no claim of clinical validation for body artwork or severity visualisation.
